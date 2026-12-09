@@ -1,0 +1,9 @@
+# 預設自動判斷文字檔，存進 git 時一律用 LF
+* text=auto
+
+# Windows 批次檔與說明檔：下載（含 GitHub 的 Download ZIP）時固定用 CRLF，否則 cmd.exe 可能執行錯誤
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.txt text eol=crlf
+
+*.png binary

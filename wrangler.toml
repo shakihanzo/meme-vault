@@ -1,0 +1,23 @@
+# Cloudflare Pages 專案設定
+# 部署時 wrangler 會以這份檔案為準設定 R2 / D1 綁定（儀表板上將無法手動修改綁定）。
+
+name = "meme-vault"                    # Pages 專案名稱，也是網址 <name>.pages.dev 的來源
+pages_build_output_dir = "./public"    # 前端靜態檔目錄（不需要建置步驟）
+compatibility_date = "2025-10-01"
+
+# R2：原圖 orig/<id>、縮圖 thumb/<id>；bucket 不開公開存取
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "meme-vault"
+
+# D1：梗圖 metadata
+# database_id 由 setup（scripts/setup.mjs）自動填入；手動部署時換成 `npx wrangler d1 create meme-vault` 輸出的值
+[[d1_databases]]
+binding = "DB"
+database_name = "meme-vault"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# 機密值不要寫在這裡，請用：
+#   npx wrangler pages secret put APP_PASSWORD   --project-name meme-vault
+#   npx wrangler pages secret put SESSION_SECRET --project-name meme-vault
+# 本機開發則寫在 .dev.vars（參考 .dev.vars.example）

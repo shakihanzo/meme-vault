@@ -1,0 +1,17 @@
+{
+  "name": "meme-vault",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev --port 8788",
+    "db:init:local": "wrangler d1 execute meme-vault --local --file=./schema.sql",
+    "db:init:remote": "wrangler d1 execute meme-vault --remote --file=./schema.sql",
+    "deploy": "wrangler pages deploy --branch main",
+    "icons": "node scripts/make-icons.mjs",
+    "setup": "node scripts/setup.mjs",
+    "change-password": "node scripts/setup.mjs --password"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
+  }
+}

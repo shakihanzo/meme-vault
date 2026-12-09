@@ -1,0 +1,4 @@
+# 本機開發用的機密值。複製成 .dev.vars 後修改（.dev.vars 不要提交到 git）。
+# 線上環境請改用 `npx wrangler pages secret put ...` 設定。
+APP_PASSWORD=local-dev-password
+SESSION_SECRET=replace-me-with-a-random-string-at-least-32-chars
