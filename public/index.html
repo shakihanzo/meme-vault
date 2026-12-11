@@ -120,8 +120,34 @@
     <div class="progress"><div id="usage-bar"></div></div>
     <p id="usage-text" class="summary"></p>
     <div class="menu-actions">
+      <button id="custom-emo-btn" type="button">自訂情緒</button>
       <button id="recalc-btn" type="button">重新校正容量</button>
       <button id="logout-btn" type="button" class="danger">登出</button>
+      <button type="button" data-close>關閉</button>
+    </div>
+  </dialog>
+
+  <!-- 自訂情緒：新增、修改、刪除 -->
+  <dialog id="emo-dialog" class="sheet">
+    <div class="sheet-head"><h2>自訂情緒</h2></div>
+    <form id="emo-form">
+      <div class="emo-form-row">
+        <input id="emo-emoji" class="emo-emoji-input" type="text" placeholder="emoji" autocomplete="off" aria-label="emoji" required>
+        <input id="emo-name" type="text" placeholder="名稱，例如：平靜" maxlength="10" autocomplete="off" aria-label="情緒名稱" required>
+      </div>
+      <p class="hint">
+        emoji 用鍵盤輸入：手機切到鍵盤的 emoji 頁；Windows 按 <kbd>Win</kbd> + <kbd>.</kbd>（句點）。<br>
+        預覽：<span id="emo-preview" class="emo-preview">😇 平靜</span>　如果 emoji 顯示成方框，代表這台裝置不支援，建議換一個。
+      </p>
+      <p id="emo-error" class="error" role="alert"></p>
+      <div class="row-end">
+        <button id="emo-cancel-edit" type="button" hidden>取消修改</button>
+        <button id="emo-submit" type="submit" class="primary">新增</button>
+      </div>
+    </form>
+    <p class="field">已新增的自訂情緒</p>
+    <div id="emo-custom-list" class="emo-custom-list"></div>
+    <div class="row-end">
       <button type="button" data-close>關閉</button>
     </div>
   </dialog>

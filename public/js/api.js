@@ -49,6 +49,9 @@ export const api = {
   remove: (id) => request(`/api/memes/${id}`, { method: 'DELETE' }),
   link: (id) => request(`/api/memes/${id}/link`),
   recalc: () => request('/api/stats/recalc', { method: 'POST' }),
+  addEmotion: (emoji, name) => request('/api/emotions', jsonBody('POST', { emoji, name })),
+  updateEmotion: (id, patch) => request(`/api/emotions/${id}`, jsonBody('PATCH', patch)),
+  removeEmotion: (id) => request(`/api/emotions/${id}`, { method: 'DELETE' }),
   uploadThumb: (id, blob) =>
     request(`/api/memes/${id}/thumb`, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }),
 

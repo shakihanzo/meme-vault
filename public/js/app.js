@@ -4,7 +4,7 @@ import { buildIndex, parseQuery, matches, textWords, normalize } from './search.
 import { makeThumbnail } from './image.js';
 import { shareOrDownload, copyImage, copyText, downloadBlob, canCopyImage } from './media.js';
 import { TagInput } from './tag-input.js';
-import { emotionPicker, emojiOf, sortEmotions } from './emotions.js';
+import { emotionPicker, emojiOf, sortEmotions, setCustomEmotions, customEmotions, onAddRequest } from './emotions.js';
 import { $, el, formatBytes, toast, sniffImageType, ensureExt, EXT } from './util.js';
 
 // Cloudflare 免費方案單次請求 body 上限 100 MB（平台限制，不是本程式的限制）
@@ -83,7 +83,7 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 // ====================== 資料與網格 ======================
 
-function setData({ memes, usage }) {
+function setData({ memes, usage, customEmotions: custom = [] }) {
   state.memes = memes;
   state.byId = new Map();
   for (const m of memes) {
@@ -92,6 +92,7 @@ function setData({ memes, usage }) {
   }
   state.usage = usage;
   renderGrid();
+  setCustomEmotions(custom);
   renderTags();
   applyFilter();
 }
@@ -402,6 +403,149 @@ emoBtn.addEventListener('click', () => {
 emoMenu.addEventListener('toggle', (e) => emoBtn.setAttribute('aria-expanded', String(e.newState === 'open')));
 $('#emo-clear').addEventListener('click', () => setEmotionFilter([]));
 $('#emo-clear').disabled = true;
+
+// ---------- 自訂情緒（新增、修改、刪除；存在伺服器，各裝置共用） ----------
+
+const emoDlg = $('#emo-dialog');
+const emoEmoji = $('#emo-emoji');
+const emoName = $('#emo-name');
+let emoRequester = null; // 從編輯／上傳的「＋ 自訂」打開時，新增後自動幫那張圖選上
+let emoEditing = null;   // 正在修改的自訂情緒
+
+onAddRequest((picker) => openEmotionDialog(picker === emoFilter ? null : picker));
+$('#custom-emo-btn').addEventListener('click', () => openEmotionDialog(null));
+
+function openEmotionDialog(requester) {
+  emoRequester = requester;
+  if (emoMenu.matches(':popover-open')) emoMenu.hidePopover();
+  resetEmotionForm();
+  emoDlg.showModal();
+  emoEmoji.focus();
+}
+
+function resetEmotionForm() {
+  emoEditing = null;
+  emoEmoji.value = '';
+  emoName.value = '';
+  $('#emo-submit').textContent = '新增';
+  $('#emo-cancel-edit').hidden = true;
+  $('#emo-error').textContent = '';
+  updateEmotionPreview();
+  renderCustomEmotionList();
+}
+
+function updateEmotionPreview() {
+  $('#emo-preview').textContent = `${emoEmoji.value.trim() || '😇'} ${emoName.value.trim() || '平靜'}`;
+}
+emoEmoji.addEventListener('input', updateEmotionPreview);
+emoName.addEventListener('input', updateEmotionPreview);
+
+function emotionCounts() {
+  const counts = new Map();
+  for (const m of state.memes) for (const e of m.emotions) counts.set(e, (counts.get(e) || 0) + 1);
+  return counts;
+}
+
+function renderCustomEmotionList() {
+  const list = customEmotions();
+  const counts = emotionCounts();
+  $('#emo-custom-list').replaceChildren(...(list.length
+    ? list.map((c) => el('div', { class: `emo-row${emoEditing?.id === c.id ? ' editing' : ''}`, dataset: { id: String(c.id) } },
+      el('span', { class: 'emo-icon', 'aria-hidden': 'true' }, c.emoji),
+      el('span', { class: 'emo-label' }, `${c.name} `, el('span', { class: 'count' }, `${counts.get(c.name) || 0} 張`)),
+      el('button', { type: 'button', class: 'small', dataset: { act: 'edit' } }, '修改'),
+      el('button', { type: 'button', class: 'small danger', dataset: { act: 'delete' } }, '刪除')))
+    : [el('p', { class: 'empty-note' }, '還沒有自訂情緒。在上面輸入 emoji 和名稱後按「新增」。')]));
+}
+
+// 改名／刪除後，本機資料同步更新（伺服器那邊已經在同一個交易裡改好了）
+function renameEmotionLocal(from, to) {
+  for (const m of state.memes) {
+    if (m.emotions.includes(from)) m.emotions = m.emotions.map((e) => (e === from ? to : e));
+  }
+}
+function removeEmotionLocal(name) {
+  for (const m of state.memes) {
+    if (m.emotions.includes(name)) m.emotions = m.emotions.filter((e) => e !== name);
+  }
+}
+function refreshAfterEmotionChange() {
+  if (viewer.meme) renderViewerMeta(viewer.meme);
+  applyFilter();
+}
+
+$('#emo-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const emoji = emoEmoji.value.trim();
+  const name = emoName.value.trim();
+  const btn = $('#emo-submit');
+  btn.disabled = true;
+  $('#emo-error').textContent = '';
+  try {
+    if (emoEditing) {
+      const res = await api.updateEmotion(emoEditing.id, { emoji, name });
+      if (res.renamed) renameEmotionLocal(res.renamed.from, res.renamed.to);
+      setCustomEmotions(res.customEmotions, { renamed: res.renamed });
+      toast(res.renamed && res.affected ? `已修改，${res.affected} 張圖一起更新` : '已修改');
+      resetEmotionForm();
+      refreshAfterEmotionChange();
+    } else {
+      const res = await api.addEmotion(emoji, name);
+      setCustomEmotions(res.customEmotions);
+      toast(`已新增「${res.emotion.emoji} ${res.emotion.name}」`);
+      if (emoRequester) {
+        emoRequester.select(res.emotion.name); // 從編輯／上傳打開的：直接幫那張圖選上
+        emoDlg.close();
+      } else {
+        resetEmotionForm();
+        emoEmoji.focus();
+      }
+    }
+  } catch (err) {
+    $('#emo-error').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('#emo-cancel-edit').addEventListener('click', resetEmotionForm);
+
+$('#emo-custom-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const id = Number(b.closest('.emo-row').dataset.id);
+  const c = customEmotions().find((x) => x.id === id);
+  if (!c) return;
+  if (b.dataset.act === 'edit') {
+    emoEditing = c;
+    emoEmoji.value = c.emoji;
+    emoName.value = c.name;
+    $('#emo-submit').textContent = '儲存修改';
+    $('#emo-cancel-edit').hidden = false;
+    $('#emo-error').textContent = '';
+    updateEmotionPreview();
+    renderCustomEmotionList();
+    emoName.focus();
+    return;
+  }
+  const n = emotionCounts().get(c.name) || 0;
+  const msg = `刪除自訂情緒「${c.emoji} ${c.name}」嗎？` +
+    (n ? `
+
+已標記這個情緒的 ${n} 張圖會移除這個情緒（圖片本身不會被刪除）。` : '');
+  if (!confirm(msg)) return;
+  try {
+    const res = await api.removeEmotion(c.id);
+    removeEmotionLocal(c.name);
+    setCustomEmotions(res.customEmotions);
+    if (emoEditing?.id === c.id) resetEmotionForm();
+    else renderCustomEmotionList();
+    refreshAfterEmotionChange();
+    toast(`已刪除「${c.emoji} ${c.name}」`);
+  } catch (err) {
+    toast(`刪除失敗：${err.message}`);
+  }
+});
 
 // ---------- 補詞模式：搜不到時，顯示全部，挑一張把剛才的字詞加成標籤 ----------
 

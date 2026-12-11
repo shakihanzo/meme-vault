@@ -6,7 +6,7 @@
 //
 // 修改前端後若想立刻生效，把 SHELL_VERSION 加 1。
 
-const SHELL_VERSION = 'v8';
+const SHELL_VERSION = 'v9';
 const SHELL_CACHE = `shell-${SHELL_VERSION}`;
 const THUMB_CACHE = 'thumbs';
 const API_CACHE = 'api';

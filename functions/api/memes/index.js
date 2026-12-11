@@ -1,4 +1,4 @@
-// GET  /api/memes  取得全部梗圖 metadata（新到舊）與目前用量
+// GET  /api/memes  取得全部梗圖 metadata（新到舊）、目前用量與自訂情緒清單
 // POST /api/memes  上傳原圖
 //   - body：原始檔案位元組（直接串流寫入 R2，不解析 multipart，幾乎不耗 CPU）
 //   - Content-Type：圖片 MIME
@@ -11,13 +11,15 @@ import {
   rowToMeme, cleanDescription, cleanFilename, normalizeTags, normalizeEmotions, contentDisposition, optInt,
   getUsage, reserveUsage, adjustUsageStmt, origKey,
 } from '../../../lib/memes.js';
+import { listCustomEmotions } from '../../../lib/emotions.js';
 
 export async function onRequestGet({ env }) {
-  const [list, usage] = await Promise.all([
+  const [list, usage, customEmotions] = await Promise.all([
     env.DB.prepare(`SELECT ${COLUMNS} FROM memes ORDER BY created_at DESC`).all(),
     getUsage(env),
+    listCustomEmotions(env),
   ]);
-  return json({ memes: list.results.map(rowToMeme), usage });
+  return json({ memes: list.results.map(rowToMeme), usage, customEmotions });
 }
 
 export async function onRequestPost({ request, env }) {
