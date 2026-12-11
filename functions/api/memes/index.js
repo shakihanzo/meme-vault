@@ -3,12 +3,12 @@
 //   - body：原始檔案位元組（直接串流寫入 R2，不解析 multipart，幾乎不耗 CPU）
 //   - Content-Type：圖片 MIME
 //   - Content-Length：檔案大小（瀏覽器送 Blob 時會自動帶）
-//   - X-Meme-Meta：base64url(JSON{ filename, description, tags, width, height, thumbSize })
+//   - X-Meme-Meta：base64url(JSON{ filename, description, tags, emotions, width, height, thumbSize })
 import { json, error } from '../../../lib/http.js';
 import { b64urlToUtf8 } from '../../../lib/encoding.js';
 import {
   ALLOWED_MIME, CAPACITY_LIMIT, COLUMNS, MAX_THUMB_BYTES,
-  rowToMeme, cleanDescription, cleanFilename, normalizeTags, contentDisposition, optInt,
+  rowToMeme, cleanDescription, cleanFilename, normalizeTags, normalizeEmotions, contentDisposition, optInt,
   getUsage, reserveUsage, adjustUsageStmt, origKey,
 } from '../../../lib/memes.js';
 
@@ -38,6 +38,7 @@ export async function onRequestPost({ request, env }) {
   const filename = cleanFilename(meta.filename, ext);
   const description = cleanDescription(meta.description);
   const tags = normalizeTags(meta.tags);
+  const emotions = normalizeEmotions(meta.emotions);
   const width = optInt(meta.width, 1, 100000);
   const height = optInt(meta.height, 1, 100000);
 
@@ -62,9 +63,9 @@ export async function onRequestPost({ request, env }) {
     const now = Date.now();
     const stmts = [
       env.DB.prepare(
-        `INSERT INTO memes (id, description, tags, filename, mime, orig_size, thumb_size, thumb_v, width, height, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?9, ?10, ?10)`
-      ).bind(id, description, JSON.stringify(tags), filename, mime, obj.size, thumbSize, width, height, now),
+        `INSERT INTO memes (id, description, tags, emotions, filename, mime, orig_size, thumb_size, thumb_v, width, height, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?11, ?4, ?5, ?6, ?7, 0, ?8, ?9, ?10, ?10)`
+      ).bind(id, description, JSON.stringify(tags), filename, mime, obj.size, thumbSize, width, height, now, JSON.stringify(emotions)),
     ];
     if (obj.size !== size) stmts.push(adjustUsageStmt(env, obj.size - size)); // 理論上不會發生，保險
     await env.DB.batch(stmts);

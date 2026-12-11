@@ -1,8 +1,8 @@
-// PATCH  /api/memes/:id  修改描述／標籤  body: { description?, tags? }
+// PATCH  /api/memes/:id  修改描述／標籤／情緒  body: { description?, tags?, emotions? }
 // DELETE /api/memes/:id  刪除 R2 原圖與縮圖、D1 資料，並扣回用量
 import { json, error } from '../../../../lib/http.js';
 import {
-  ID_RE, COLUMNS, rowToMeme, cleanDescription, normalizeTags,
+  ID_RE, COLUMNS, rowToMeme, cleanDescription, normalizeTags, normalizeEmotions,
   origKey, thumbKey, getUsage, adjustUsageStmt,
 } from '../../../../lib/memes.js';
 
@@ -28,6 +28,10 @@ export async function onRequestPatch({ request, env, params }) {
   if (body && 'tags' in body) {
     sets.push('tags = ?');
     binds.push(JSON.stringify(normalizeTags(body.tags)));
+  }
+  if (body && 'emotions' in body) {
+    sets.push('emotions = ?');
+    binds.push(JSON.stringify(normalizeEmotions(body.emotions)));
   }
   if (!sets.length) return error(400, '沒有要更新的欄位');
   sets.push('updated_at = ?');

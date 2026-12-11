@@ -80,7 +80,7 @@ npx wrangler whoami
 npx wrangler r2 bucket create meme-vault
 ```
 
-## 5. 建立 D1 資料庫並套用 schema
+## 5. 建立 D1 資料庫並建立資料表
 
 1. 建立資料庫：
 
@@ -90,7 +90,7 @@ npx wrangler r2 bucket create meme-vault
 
 2. 輸出裡會有一段 `database_id = "xxxxxxxx-xxxx-..."`。把它貼到 `wrangler.toml`，取代原本的 `00000000-0000-0000-0000-000000000000`。
    - 新版 wrangler 可能會問你要不要自動加進設定檔（**需要查證**）。如果它自動新增了一段 `[[d1_databases]]`，請確認整個檔案**只有一段** D1 設定，而且 `binding = "DB"`。
-3. 把資料表建到線上資料庫：
+3. 把資料表建到線上資料庫（套用 `migrations/` 裡還沒套用過的檔案；之後更新程式時也要再執行一次）：
 
    ```powershell
    npm run db:init:remote
@@ -168,7 +168,7 @@ npm run deploy
 |---|---|
 | 網頁顯示「伺服器尚未設定 APP_PASSWORD」 | 第 7 步沒做完，或做完後沒有重新部署 |
 | 顯示「尚未綁定 D1 資料庫」 | `wrangler.toml` 的 `database_id` 沒填對，改好後重新部署 |
-| 上傳時顯示「伺服器錯誤：no such table」 | 第 5-3 步漏掉，執行 `npm run db:init:remote` |
+| 上傳時顯示「伺服器錯誤：no such table」或「no such column」 | 資料表沒建好或沒更新到最新，執行 `npm run db:init:remote`（或再執行一次 `setup.bat`） |
 | 密碼打錯太多次被鎖 | 等 15 分鐘 |
 | 想看線上錯誤訊息 | `npx wrangler pages deployment tail --project-name meme-vault` |
 | 用量數字怪怪的 | App 右上角 ⋮ →「重新校正容量」 |

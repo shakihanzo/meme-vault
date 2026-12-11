@@ -9,6 +9,8 @@ export const normalize = (s) => (s || '').normalize('NFKC').toLowerCase();
 const SEP = '\u0001'; // 欄位分隔字元，避免關鍵字跨越描述與標籤的邊界誤中
 
 export function buildIndex(m) {
+  if (!Array.isArray(m.emotions)) m.emotions = []; // 舊資料或資料庫還沒更新時，當作沒有情緒
+
   m._hay = [m.description, ...m.tags].map(normalize).join(SEP);
   m._tags = new Set(m.tags.map(normalize));
 }

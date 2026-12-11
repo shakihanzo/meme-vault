@@ -4,6 +4,7 @@ import { buildIndex, parseQuery, matches, textWords, normalize } from './search.
 import { makeThumbnail } from './image.js';
 import { shareOrDownload, copyImage, copyText, downloadBlob, canCopyImage } from './media.js';
 import { TagInput } from './tag-input.js';
+import { emotionPicker, emojiOf, sortEmotions } from './emotions.js';
 import { $, el, formatBytes, toast, sniffImageType, ensureExt, EXT } from './util.js';
 
 // Cloudflare 免費方案單次請求 body 上限 100 MB（平台限制，不是本程式的限制）
@@ -15,6 +16,7 @@ const state = {
   cards: new Map(),     // id → 網格卡片 DOM
   usage: { used: 0, limit: 9e9 },
   fillQuery: null,      // 「補詞模式」要加成標籤的字詞
+  emotions: new Set(),  // 情緒篩選：選取的情緒（符合任一個就顯示）
 };
 
 const searchInput = $('#search');
@@ -332,9 +334,10 @@ $('#search-clear').addEventListener('click', () => {
 function applyFilter() {
   const q = searchInput.value;
   const terms = parseQuery(q);
+  const emo = state.emotions;
   let shown = 0;
   for (const m of state.memes) {
-    const ok = matches(m, terms);
+    const ok = matches(m, terms) && (!emo.size || m.emotions.some((e) => emo.has(e)));
     state.cards.get(m.id).hidden = !ok;
     if (ok) shown++;
   }
@@ -351,7 +354,7 @@ function applyFilter() {
     empty.hidden = false;
     return;
   }
-  if (!terms.length) {
+  if (!terms.length && !emo.size) {
     status.append(`共 ${state.memes.length} 張 · ${formatBytes(state.usage.used)} / ${formatBytes(state.usage.limit)}`);
     return;
   }
@@ -366,6 +369,39 @@ function applyFilter() {
     empty.hidden = false;
   }
 }
+
+// ---------- 情緒篩選（下拉選單，可複選，符合任一個就顯示） ----------
+
+const emoBtn = $('#emo-btn');
+const emoMenu = $('#emo-menu');
+const emoFilter = emotionPicker({ onChange: (list) => setEmotionFilter(list) });
+$('#emo-filter').append(emoFilter.root);
+
+function setEmotionFilter(list) {
+  state.emotions = new Set(list);
+  emoFilter.set(list);
+  const names = sortEmotions(state.emotions);
+  emoBtn.textContent = names.length ? `${names.map(emojiOf).join('')} ▾` : '情緒 ▾';
+  emoBtn.classList.toggle('active', names.length > 0);
+  emoBtn.setAttribute('aria-label', names.length ? `情緒篩選：${names.join('、')}` : '依情緒篩選');
+  $('#emo-clear').disabled = !names.length;
+  applyFilter();
+}
+
+emoBtn.addEventListener('click', () => {
+  if (emoMenu.matches(':popover-open')) {
+    emoMenu.hidePopover();
+    return;
+  }
+  emoMenu.showPopover();
+  const b = emoBtn.getBoundingClientRect();
+  const r = emoMenu.getBoundingClientRect();
+  emoMenu.style.top = `${b.bottom + 6}px`;
+  emoMenu.style.left = `${Math.max(8, Math.min(b.right - r.width, innerWidth - r.width - 8))}px`;
+});
+emoMenu.addEventListener('toggle', (e) => emoBtn.setAttribute('aria-expanded', String(e.newState === 'open')));
+$('#emo-clear').addEventListener('click', () => setEmotionFilter([]));
+$('#emo-clear').disabled = true;
 
 // ---------- 補詞模式：搜不到時，顯示全部，挑一張把剛才的字詞加成標籤 ----------
 
@@ -496,7 +532,9 @@ function renderViewerMeta(m) {
   const desc = $('#viewer-desc');
   desc.textContent = m.description;
   desc.hidden = !m.description; // 描述欄位已不使用，只有舊資料才顯示
-  $('#viewer-tags').replaceChildren(...m.tags.map((t) => el('button', { class: 'chip', type: 'button', dataset: { tag: t } }, `#${t}`)));
+  $('#viewer-tags').replaceChildren(
+    ...sortEmotions(m.emotions).map((e) => el('button', { class: 'chip emo', type: 'button', dataset: { emo: e } }, `${emojiOf(e)} ${e}`)),
+    ...m.tags.map((t) => el('button', { class: 'chip', type: 'button', dataset: { tag: t } }, `#${t}`)));
 }
 
 function resetViewer() {
@@ -515,7 +553,8 @@ $('#viewer-tags').addEventListener('click', (e) => {
   const b = e.target.closest('.chip');
   if (!b) return;
   viewerDlg.close();
-  addTagFilter(b.dataset.tag, false);
+  if (b.dataset.emo) setEmotionFilter([...state.emotions, b.dataset.emo]); // 點情緒：加進情緒篩選
+  else addTagFilter(b.dataset.tag, false);
 });
 
 $('#act-share').addEventListener('click', async () => {
@@ -576,6 +615,8 @@ $('#act-rethumb').addEventListener('click', async () => {
 // ====================== 編輯 ======================
 
 const editorTags = new TagInput($('#editor-tags'), 'all-tags');
+const editorEmo = emotionPicker();
+$('#editor-emotions').append(editorEmo.root);
 let editing = null;
 let editorWords = [];
 
@@ -590,6 +631,7 @@ function openEditor(id) {
   $('#editor-desc-wrap').hidden = !m.description;
   $('#editor-desc').value = m.description;
   editorTags.setTags(m.tags);
+  editorEmo.set(m.emotions);
 
   // 補詞模式的字詞優先，否則用目前搜尋框裡的字詞
   editorWords = state.fillQuery ? state.fillQuery.split(/\s+/) : textWords(searchInput.value);
@@ -612,7 +654,7 @@ $('#editor-form').addEventListener('submit', async (e) => {
   const save = $('#editor-save');
   save.disabled = true;
   try {
-    const patch = { tags: editorTags.getTags() };
+    const patch = { tags: editorTags.getTags(), emotions: editorEmo.get() };
     if (!$('#editor-desc-wrap').hidden) patch.description = $('#editor-desc').value;
     const { meme } = await api.update(m.id, patch);
     Object.assign(m, meme);
@@ -732,6 +774,7 @@ async function addUploadItem(file) {
   item.progress = el('div', { class: 'progress', hidden: true }, item.bar);
   const tagBox = el('div');
   item.tags = new TagInput(tagBox, 'all-tags');
+  item.emo = emotionPicker(); // 不選就是沒有情緒標籤
   item.removeBtn = el('button', { type: 'button', class: 'icon-btn ghost', 'aria-label': '移除' }, '✕');
   item.removeBtn.addEventListener('click', () => {
     if (item.status === 'uploading') return;
@@ -744,7 +787,7 @@ async function addUploadItem(file) {
     item.preview,
     el('div', {}, el('div', { class: 'name' }, file.name), item.sizeEl, item.stateEl, item.progress),
     item.removeBtn,
-    el('div', { class: 'fields' }, tagBox));
+    el('div', { class: 'fields' }, tagBox, item.emo.root));
 
   upload.items.unshift(item);
   $('#upload-list').prepend(item.node);
@@ -771,6 +814,7 @@ function setItemState(item, status, text) {
   item.stateEl.className = `state${status === 'done' ? ' ok' : status === 'error' || status === 'failed' ? ' err' : ''}`;
   const locked = status === 'uploading' || status === 'done' || status === 'partial';
   item.tags.setDisabled(locked);
+  item.emo.setDisabled(locked);
   item.removeBtn.disabled = status === 'uploading';
 }
 
@@ -812,6 +856,7 @@ async function uploadOne(item) {
   const meta = {
     filename: ensureExt(item.file.name, item.mime),
     tags: item.tags.getTags(),
+    emotions: item.emo.get(),
     width: thumb.width,
     height: thumb.height,
     thumbSize: thumb.blob.size,

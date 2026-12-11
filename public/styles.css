@@ -240,3 +240,34 @@ dialog.viewer[open] {
   padding: 10px 16px; border-radius: 10px; max-width: calc(100% - 32px); font-size: 14px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
 }
+
+/* ---------- 情緒 ---------- */
+.emo-btn {
+  height: 44px; padding: 0 10px; flex: none; max-width: 40vw;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px;
+}
+.emo-btn.active { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+
+.emo-menu {
+  inset: auto; margin: 0; padding: 10px; width: min(340px, calc(100vw - 16px));
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+.emo-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+.emo-menu .emo-pick { grid-template-columns: repeat(4, 1fr); }
+.hint-inline { color: var(--muted); font-size: 12px; font-weight: normal; }
+button.small { padding: 4px 10px; font-size: 13px; }
+
+.emo-pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.emo-opt {
+  display: grid; justify-items: center; gap: 1px; padding: 5px 0 4px; min-width: 0;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+}
+.emo-opt .emo-icon { font-size: 20px; line-height: 1.2; }
+.emo-opt .emo-name { font-size: 12px; color: var(--muted); }
+.emo-opt[aria-pressed="true"] { background: var(--accent); border-color: transparent; }
+.emo-opt[aria-pressed="true"] .emo-name { color: var(--accent-text); }
+.emo-opt:disabled { opacity: .5; }
+#editor-emotions { margin-top: 4px; }
+
+.viewer .chip.emo { background: #2a2a2a; }

@@ -1,8 +1,8 @@
--- 私人梗圖資料庫 D1 schema
--- 套用方式：
---   本機：npx wrangler d1 execute meme-vault --local  --file=./schema.sql
---   線上：npx wrangler d1 execute meme-vault --remote --file=./schema.sql
--- 全部使用 IF NOT EXISTS / INSERT OR IGNORE，重複執行不會破壞既有資料。
+-- 私人梗圖資料庫 D1 schema：初始資料表
+-- 由 wrangler 的 D1 migrations 管理（已套用過的不會再執行），套用方式：
+--   本機：npm run db:init:local
+--   線上：npm run db:init:remote（setup 安裝程式會自動執行）
+-- 全部使用 IF NOT EXISTS / INSERT OR IGNORE：舊版用 schema.sql 建好的資料庫，套用時也不會出錯或動到資料。
 
 -- 每張梗圖一列。
 -- tags 以 JSON 陣列字串儲存（例如 '["貓","傻眼"]'）：

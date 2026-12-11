@@ -40,7 +40,7 @@ const childEnv = { ...process.env, WRANGLER_SEND_METRICS: 'false', FORCE_COLOR: 
 
 // 測試用：SETUP_DRY_RUN=1 時，會建立／修改東西的指令只印出來、不真的執行（查詢類照常執行）
 const DRY_RUN = process.env.SETUP_DRY_RUN === '1';
-const MUTATING = /^(login|r2 bucket create|d1 create|d1 execute|pages project create|pages secret bulk|pages deploy)\b/;
+const MUTATING = /^(login|r2 bucket create|d1 create|d1 execute|d1 migrations apply|pages project create|pages secret bulk|pages deploy)\b/;
 
 // 執行 wrangler。inherit=true 時直接顯示在畫面上（例如登入、部署進度）
 function wrangler(args, { inherit = false } = {}) {
@@ -260,9 +260,9 @@ async function ensureDatabase(cfg) {
     ok('已把資料庫 ID 寫進 wrangler.toml');
   }
 
-  // 建立資料表（schema.sql 全部是 IF NOT EXISTS / INSERT OR IGNORE，重複執行不會動到資料）
+  // 建立／更新資料表（migrations/ 資料夾；wrangler 會記錄已套用過哪些，只執行新的，不會動到既有資料）
   for (let attempt = 1; ; attempt++) {
-    const r = await wrangler(['d1', 'execute', cfg.database, '--remote', '--yes', '--file=./schema.sql']);
+    const r = await wrangler(['d1', 'migrations', 'apply', cfg.database, '--remote', '--force']);
     if (r.code === 0) break;
     if (attempt >= 3) fail(`建立資料表失敗：\n      ${errorText(r.out)}`);
     await new Promise((res) => setTimeout(res, 3000)); // 剛建立的資料庫偶爾要等幾秒

@@ -29,6 +29,7 @@
         <input id="search" type="search" placeholder="搜尋標籤" enterkeyhint="search" autocomplete="off">
         <button id="search-clear" class="icon-btn ghost" type="button" aria-label="清除搜尋" hidden>✕</button>
       </div>
+      <button id="emo-btn" class="emo-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="依情緒篩選">情緒 ▾</button>
       <button id="upload-btn" class="icon-btn primary" type="button" aria-label="上傳">＋</button>
       <button id="menu-btn" class="icon-btn" type="button" aria-label="選單">⋮</button>
     </header>
@@ -82,6 +83,8 @@
       <label class="field">標籤</label>
       <div id="editor-tags"></div>
       <button id="editor-add-query" type="button" class="add-query" hidden></button>
+      <label class="field">情緒<span class="hint-inline">（可複選；都不選就是沒有情緒標籤）</span></label>
+      <div id="editor-emotions"></div>
       <div class="row-end">
         <button type="button" data-close>取消</button>
         <button id="editor-save" type="submit" class="primary">儲存</button>
@@ -122,6 +125,15 @@
       <button type="button" data-close>關閉</button>
     </div>
   </dialog>
+
+  <!-- 情緒篩選下拉選單（可複選，符合任一個就顯示） -->
+  <div id="emo-menu" class="emo-menu" popover="auto">
+    <div class="emo-menu-head">
+      <span>依情緒篩選<span class="hint-inline">（可複選，符合任一個就顯示）</span></span>
+      <button id="emo-clear" type="button" class="small">清除</button>
+    </div>
+    <div id="emo-filter"></div>
+  </div>
 
   <!-- 網格右鍵選單（電腦） -->
   <div id="card-menu" class="card-menu" popover="auto" role="menu">
